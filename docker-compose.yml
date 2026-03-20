@@ -1,0 +1,71 @@
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    ports:
+      - "3000:8080"
+    environment:
+      - OPENAI_API_BASE_URL=http://host.docker.internal:12434/engines/v1
+      - OPENAI_API_KEY=local-key
+      - WEBUI_NAME= ${YOURNAME}
+      - WEBUI_AUTH=true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - open-webui:/app/backend/data
+    networks:
+      - ai_network
+
+
+  llm:
+    image: docker/model-runner
+    models:
+      qwen3.5_fast:
+        endpoint_var: hf.co/bartowski/qwen_qwen3.5-35b-a3b-gguf
+        model_var: Qwen Fast
+
+      
+      reka:
+        endpoint_var: hf.co/DavidAU/Reka-Flash-3-21B-Reasoning-Uncensored-MAX-NEO-Imatrix-GGUF
+        model_var: Reka Thinking
+
+      Z-Image:
+        endpoint_var: hf.co/unsloth/Z-Image-GGUF  
+        model_var: Z-Image      
+
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel run --token ${CLOUDFLARE_TOKEN}
+    networks:
+      - ai_network
+
+models:
+  qwen3.5_fast:
+    model: hf.co/bartowski/qwen_qwen3.5-35b-a3b-gguf
+    context_size: 131072
+    runtime_flags:
+      - "--temp"                # Temperature
+      - "0.1"
+      - "--top-k"               # Top-k sampling
+      - "1"
+      - "--reasoning-budget"    # Disable reasoning
+      - "0"
+
+  reka:
+    model: hf.co/DavidAU/Reka-Flash-3-21B-Reasoning-Uncensored-MAX-NEO-Imatrix-GGUF
+    context_size: 120000
+
+
+
+  Z-Image:
+    model: hf.co/unsloth/Z-Image-GGUF
+    
+
+volumes:
+  open-webui:
+
+networks:
+  ai_network:
+    driver: bridge
